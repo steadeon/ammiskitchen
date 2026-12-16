@@ -1,0 +1,37 @@
+# Deletes every takeaway order in Sanity, e.g. to clear out test orders before going live.
+# Run it by hand: Actions → "Delete all takeaway orders" → Run workflow, and type DELETE.
+# This can't be undone. Uses the SANITY_WRITE_TOKEN repository secret (same as the import).
+name: Delete all takeaway orders
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DELETE to delete every order. Anything else just lists them.'
+        required: false
+        default: ''
+
+jobs:
+  clear:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Delete orders
+        env:
+          SANITY_WRITE_TOKEN: ${{ secrets.SANITY_WRITE_TOKEN }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ -z "$SANITY_WRITE_TOKEN" ]; then
+            echo "::error::Add the SANITY_WRITE_TOKEN repository secret, then re-run this workflow."
+            exit 1
+          fi
+          if [ "$CONFIRM" = "DELETE" ]; then
+            node studio/scripts/clear-orders.mjs
+          else
+            node studio/scripts/clear-orders.mjs --dry-run
+          fi
